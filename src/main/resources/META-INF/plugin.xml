@@ -1,9 +1,9 @@
 <idea-plugin>
     <id>com.github.jasonw-lab.pasteimages</id>
-    <name>Paste Images Enhanced</name>
-    <version>1.3.1</version>
-    <vendor email="holgerbrandl@gmail.com" url="https://github.com/holgerbrandl/pasteimages"/>
-    <vendor>Holger Brandl</vendor>
+    <name>Markdown Paste Images Plus</name>
+    <version>2.0.0</version>
+    <vendor email="jasonw-lab@gmail.com" url="https://github.com/jasonw-lab/pasteimages"/>
+    <vendor>jasonw-lab</vendor>
 
 
     <!--see http://www.jetbrains.org/intellij/sdk/docs/basics/getting_started/plugin_compatibility.html-->
@@ -11,8 +11,9 @@
 
 
     <description><![CDATA[
-        Paste images into MarkDown documents directly from clipboard<br>
-        Images files are deposited in a configurable directory relative to the markdown document.
+        Paste images into Markdown documents directly from clipboard.<br>
+        Image files are deposited in a configurable directory relative to the markdown document.<br><br>
+        Based on the original work by Holger Brandl. Many thanks for the great open-source contribution.
         ]]></description>
 
     <change-notes><![CDATA[
@@ -30,14 +31,20 @@
     <extensions defaultExtensionNs="com.intellij">
         <!-- Add your extensions here -->
         <editorActionHandler action="EditorPaste" implementationClass="img2md.PasteImageHandler" order="first"/>
+        <copyPastePreProcessor implementation="img2md.PasteImageCopyPastePreProcessor"/>
+        <pasteProvider implementation="img2md.MarkdownImagePasteProvider" order="first"/>
+        <postStartupActivity implementation="img2md.PasteImageStartupActivity"/>
     </extensions>
 
-    <!--<actions>-->
-    <!--<action id="paste_image" class="img2md.PasteImageFromClipboard" text="Paste Image into Markdown"-->
-    <!--description="Paste an image from clipboard at the current cursor position">-->
-    <!--<add-to-group group-id="EditMenu" anchor="last"/>-->
-    <!--<keyboard-shortcut keymap="$default" first-keystroke="shift meta V"/>-->
-    <!--</action>-->
-    <!--</actions>-->
+    <actions>
+        <action id="img2md.PasteImageFromClipboard" class="img2md.PasteImageFromClipboard"
+                text="Paste Image into Markdown"
+                description="Paste an image from clipboard at the current cursor position">
+            <add-to-group group-id="EditMenu" anchor="last"/>
+            <keyboard-shortcut keymap="$default" first-keystroke="shift meta V"/>
+            <keyboard-shortcut keymap="$default" first-keystroke="shift control V"/>
+        </action>
+
+    </actions>
 
 </idea-plugin>

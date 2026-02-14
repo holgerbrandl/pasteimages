@@ -3,9 +3,11 @@ package img2md;
 import com.intellij.ide.util.PropertiesComponent;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.PlatformDataKeys;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.command.WriteCommandAction;
+import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.EditorModificationUtil;
@@ -33,7 +35,7 @@ import java.util.UUID;
 import static img2md.ImageUtils.*;
 
 public class PasteImageFromClipboard extends AnAction {
-
+    private static final Logger LOG = Logger.getInstance("img2md.PasteImageFromClipboard");
 
     private static final String DOC_BASE_NAME = "{document_name}";
     private static final String PI_WHITE_TRANSPARENT = "PI_WHITE_TRANSPARENT";
@@ -44,45 +46,53 @@ public class PasteImageFromClipboard extends AnAction {
 
     @Override
     public void actionPerformed(AnActionEvent e) {
+        LOG.info("actionPerformed called");
         Project project = e.getProject();
         if (project == null) {
+            LOG.info("actionPerformed: project is null");
             return;
         }
 
-        ImageWithInfo imageFromClipboard = getImageFromClipboard();
-
-        // deterimine save path for the image
-        Editor ed = e.getData(PlatformDataKeys.EDITOR);
+        Editor ed = e.getData(CommonDataKeys.EDITOR);
         if (ed == null) {
-            return;
+            ed = e.getData(PlatformDataKeys.EDITOR);
         }
+        LOG.info("actionPerformed: editor=" + (ed != null ? "present" : "null"));
+        perform(project, ed);
+    }
 
+    public boolean perform(@NotNull Project project, Editor initialEditor) {
+        LOG.info("perform called");
+        ImageWithInfo imageFromClipboard = getImageFromClipboard();
+        LOG.info("perform: imageFromClipboard=" + (imageFromClipboard != null ? "present" : "null"));
+
+        Editor ed = initialEditor;
+        if (ed == null) {
+            ed = FileEditorManager.getInstance(project).getSelectedTextEditor();
+        }
+        if (ed == null) {
+            return false;
+        }
 
         if (imageFromClipboard == null) {
-            DialogBuilder builder = new DialogBuilder();
+            DialogBuilder builder = new DialogBuilder(project);
 
             builder.setCenterPanel(new JLabel("Clipboard does not contain any image"));
             builder.setDimensionServiceKey("PasteImageFromClipboard.NoImage");
             builder.setTitle("No image in Clipboard");
             builder.removeAllActions();
 
-
             builder.addOkAction();
-
             builder.show();
-            return;
+            return false;
         }
 
 
         // from http://stackoverflow.com/questions/17915688/intellij-plugin-get-code-from-current-open-file
-        Editor selectedEditor = FileEditorManager.getInstance(project).getSelectedTextEditor();
-        if (selectedEditor == null) {
-            return;
-        }
-        Document currentDoc = selectedEditor.getDocument();
+        Document currentDoc = ed.getDocument();
         VirtualFile currentFile = FileDocumentManager.getInstance().getFile(currentDoc);
         if (currentFile == null) {
-            return;
+            return false;
         }
         File curDocument = new File(currentFile.getPath());
 
@@ -90,12 +100,12 @@ public class PasteImageFromClipboard extends AnAction {
         // add option to rescale image on the fly
         BufferedImage bufferedImage = toBufferedImage(imageFromClipboard.image);
 
-        if (bufferedImage == null) return;
+        if (bufferedImage == null) return false;
 
         Dimension dimension = new Dimension(bufferedImage.getWidth(), bufferedImage.getHeight());
         ImageInsertSettingsPanel insertSettingsPanel = showDialog(curDocument, dimension, imageFromClipboard.name);
 
-        if (insertSettingsPanel == null) return;
+        if (insertSettingsPanel == null) return false;
 
         String imageName = insertSettingsPanel.getNameInput().getText();
         boolean whiteAsTransparent = insertSettingsPanel.getWhiteCheckbox().isSelected();
@@ -183,6 +193,7 @@ public class PasteImageFromClipboard extends AnAction {
         pc.setValue(PI_WHITE_TRANSPARENT, whiteAsTransparent);
         pc.setValue(PI_ROUND_CORNERS, roundCorners);
         pc.setValue(PI_IMG_SCALE, (float) scalingFactor, -1);
+        return true;
     }
 
 

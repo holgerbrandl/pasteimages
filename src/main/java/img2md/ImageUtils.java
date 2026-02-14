@@ -29,10 +29,8 @@ public class ImageUtils {
                 return null;
             }
 
-            if (transferable.isDataFlavorSupported(DataFlavor.stringFlavor)) {
-//                String string = (String) transferable.getTransferData(DataFlavor.stringFlavor);
-                // @TODO: Check the string is a URL?
-                return null;
+            if (transferable.isDataFlavorSupported(DataFlavor.imageFlavor)) {
+                return new ImageWithInfo((Image) transferable.getTransferData(DataFlavor.imageFlavor), null);
             }
 
             if (transferable.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
@@ -44,8 +42,10 @@ public class ImageUtils {
                 }
             }
 
-            if (transferable.isDataFlavorSupported(DataFlavor.imageFlavor)) {
-                return new ImageWithInfo((Image) transferable.getTransferData(DataFlavor.imageFlavor), null);
+            if (transferable.isDataFlavorSupported(DataFlavor.stringFlavor)) {
+//                String string = (String) transferable.getTransferData(DataFlavor.stringFlavor);
+                // @TODO: Check the string is a URL?
+                return null;
             }
 
             return null;

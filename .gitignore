@@ -45,6 +45,7 @@ hs_err_pid*
 
 # IntelliJ
 /out/
+.intellijPlatform/
 
 # mpeltonen/sbt-idea plugin
 .idea_modules/
@@ -57,4 +58,4 @@ com_crashlytics_export_strings.xml
 crashlytics.properties
 crashlytics-build.properties
 fabric.properties
-
+temp

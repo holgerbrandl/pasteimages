@@ -31,26 +31,41 @@ import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.Caret;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.actionSystem.EditorActionHandler;
-import com.intellij.openapi.editor.actionSystem.EditorTextInsertHandler;
+import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.editor.ex.EditorEx;
 import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.util.Producer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.awt.*;
-import java.awt.datatransfer.Transferable;
+import java.util.Locale;
 
 public class PasteImageHandler extends EditorActionHandler {
     private static final Logger LOG = Logger.getInstance("img2md.PasteHandler");
     private final EditorActionHandler myOriginalHandler;
 
+    static {
+        LOG.info("PasteImageHandler class loaded");
+    }
 
     public PasteImageHandler(EditorActionHandler originalAction) {
         myOriginalHandler = originalAction;
+        LOG.info("PasteImageHandler constructor called, originalAction=" + (originalAction != null ? originalAction.getClass().getName() : "null"));
     }
 
+    @Override
+    protected boolean isEnabledForCaret(@NotNull Editor editor, @NotNull Caret caret, DataContext dataContext) {
+        LOG.info("isEnabledForCaret called");
+        // Always return true to ensure this handler is considered
+        // We'll do the actual check in doExecute
+        return true;
+    }
+
+    @Override
+    public boolean runForAllCarets() {
+        return false; // Paste should only run once, not for each caret
+    }
 
     private AnActionEvent createAnEvent(AnAction action, @NotNull DataContext context) {
         Presentation presentation = action.getTemplatePresentation().clone();
@@ -71,30 +86,56 @@ public class PasteImageHandler extends EditorActionHandler {
 
     @Override
     protected void doExecute(@NotNull Editor editor, @Nullable Caret caret, DataContext dataContext) {
-        if (editor instanceof EditorEx) {
-            VirtualFile virtualFile = ((EditorEx) editor).getVirtualFile();
-            if (virtualFile != null) {
-                FileType fileType = virtualFile.getFileType();
-                // File Formats that this plugin supports
-                if ("Markdown".equals(fileType.getName()) || "MDX".equals(fileType.getName()))  {
-                    ImageWithInfo imageFromClipboard1 = ImageUtils.getImageFromClipboard();
-                    if(imageFromClipboard1!=null) {
+        LOG.info("doExecute called");
 
-                        Image imageFromClipboard = imageFromClipboard1.image;
-                        if (imageFromClipboard != null) {
-//                        assert caret == null : "Invocation of 'paste' operation for specific caret is not supported";
-                            PasteImageFromClipboard action = new PasteImageFromClipboard();
-                            AnActionEvent event = createAnEvent(action, dataContext);
-                            action.actionPerformed(event);
-                            return;
-                        }
-                    }
-                }
+        VirtualFile virtualFile = null;
+        if (editor instanceof EditorEx) {
+            virtualFile = ((EditorEx) editor).getVirtualFile();
+        }
+        if (virtualFile == null) {
+            virtualFile = FileDocumentManager.getInstance().getFile(editor.getDocument());
+        }
+
+        LOG.info("doExecute: virtualFile=" + (virtualFile != null ? virtualFile.getName() : "null"));
+
+        boolean isMarkdown = isMarkdownFile(virtualFile);
+        LOG.info("doExecute: isMarkdown=" + isMarkdown);
+
+        if (isMarkdown) {
+            ImageWithInfo imageFromClipboard = ImageUtils.getImageFromClipboard();
+            LOG.info("doExecute: imageFromClipboard=" + (imageFromClipboard != null ? "present" : "null"));
+            if (imageFromClipboard != null && imageFromClipboard.image != null) {
+                LOG.info("doExecute: handling image paste");
+                PasteImageFromClipboard action = new PasteImageFromClipboard();
+                DataContext safeContext = dataContext != null ? dataContext : DataContext.EMPTY_CONTEXT;
+                AnActionEvent event = createAnEvent(action, safeContext);
+                action.actionPerformed(event);
+                return;
             }
         }
 
+        LOG.info("doExecute: delegating to originalHandler");
         if (myOriginalHandler != null) {
             myOriginalHandler.execute(editor, null, dataContext);
         }
+    }
+
+    private static boolean isMarkdownFile(@Nullable VirtualFile virtualFile) {
+        if (virtualFile == null) {
+            return false;
+        }
+
+        FileType fileType = virtualFile.getFileType();
+        String typeName = fileType.getName();
+        if ("Markdown".equalsIgnoreCase(typeName) || "MDX".equalsIgnoreCase(typeName)) {
+            return true;
+        }
+
+        String extension = virtualFile.getExtension();
+        if (extension == null) {
+            return false;
+        }
+        String ext = extension.toLowerCase(Locale.ROOT);
+        return "md".equals(ext) || "markdown".equals(ext) || "mdx".equals(ext) || "rmd".equals(ext);
     }
 }
