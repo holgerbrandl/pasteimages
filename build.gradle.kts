@@ -61,6 +61,14 @@ kover.xmlReport {
 }
 
 tasks {
+    val cleanRunIdeSandbox by registering(Delete::class) {
+        delete(
+            layout.buildDirectory.file("idea-sandbox/config/options/other.xml"),
+            layout.buildDirectory.dir("idea-sandbox/config/workspace"),
+            layout.buildDirectory.dir("idea-sandbox/system/caches"),
+        )
+    }
+
     wrapper {
         gradleVersion = properties("gradleVersion").get()
     }
@@ -87,10 +95,11 @@ tasks {
         // Get the latest available change notes from the changelog file
         changeNotes = properties("pluginVersion").map { pluginVersion ->
             with(changelog) {
+                val changelogItem =
+                    getOrNull(pluginVersion)
+                        ?: runCatching { getUnreleased() }.getOrElse { getLatest() }
                 renderItem(
-                    (getOrNull(pluginVersion) ?: getUnreleased())
-                        .withHeader(false)
-                        .withEmptySections(false),
+                    changelogItem.withHeader(false).withEmptySections(false),
                     Changelog.OutputType.HTML,
                 )
             }
@@ -100,10 +109,19 @@ tasks {
     // Configure UI tests plugin
     // Read more: https://github.com/JetBrains/intellij-ui-test-robot
     runIdeForUiTests {
+        dependsOn(cleanRunIdeSandbox)
+        // Keep sandbox startup stable by avoiding flaky Gradle compatibility metadata updates.
+        systemProperty("idea.registry.overrides", "gradle.compatibility.update.interval=365000d")
         systemProperty("robot-server.port", "8082")
         systemProperty("ide.mac.message.dialogs.as.sheets", "false")
         systemProperty("jb.privacy.policy.text", "<!--999.999-->")
         systemProperty("jb.consents.confirmation.enabled", "false")
+    }
+
+    runIde {
+        dependsOn(cleanRunIdeSandbox)
+        // Keep sandbox startup stable by avoiding flaky Gradle compatibility metadata updates.
+        systemProperty("idea.registry.overrides", "gradle.compatibility.update.interval=365000d")
     }
 
     signPlugin {
@@ -118,6 +136,10 @@ tasks {
         // The pluginVersion is based on the SemVer (https://semver.org) and supports pre-release labels, like 2.1.7-alpha.3
         // Specify pre-release label to publish the plugin in a custom Release Channel automatically. Read more:
         // https://plugins.jetbrains.com/docs/intellij/deployment.html#specifying-a-release-channel
-        channels = properties("pluginVersion").map { listOf(it.split('-').getOrElse(1) { "default" }.split('.').first()) }
+        channels.set(
+            properties("pluginVersion").map { pluginVersion ->
+                listOf(pluginVersion.substringAfter('-', "default").substringBefore('.'))
+            },
+        )
     }
 }

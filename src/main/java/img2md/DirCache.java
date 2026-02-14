@@ -5,6 +5,8 @@ import org.apache.commons.lang3.StringUtils;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -16,22 +18,28 @@ public class DirCache {
     private static volatile List<String> dirs = new ArrayList<>();
 
     public static String[] get() {
-        if (dirs.isEmpty()) {
-            try {
-                String userHome = System.getProperty("user.home");
-                String filePath = userHome + "/.pasteimages" + "/cache.txt";
-                File dirCacheFile = new File(filePath);
-                List<String> cacheDirs = FileUtils.readLines(dirCacheFile, Charset.defaultCharset());
-                cacheDirs = cacheDirs.stream().map(DirCache::removeLastSeparator).collect(Collectors.toList());
-                dirs.addAll(cacheDirs);
-            } catch (Exception e) {
-                e.printStackTrace();
+        synchronized (DirCache.class) {
+            if (dirs.isEmpty()) {
+                File dirCacheFile = getCacheFile();
+                if (dirCacheFile.exists()) {
+                    try {
+                        List<String> cacheDirs = FileUtils.readLines(dirCacheFile, Charset.defaultCharset());
+                        cacheDirs = cacheDirs.stream()
+                                .filter(StringUtils::isNotBlank)
+                                .map(String::trim)
+                                .map(DirCache::removeLastSeparator)
+                                .collect(Collectors.toList());
+                        dirs.addAll(cacheDirs);
+                    } catch (IOException ignored) {
+                        // Ignore malformed cache and fallback to default directory pattern.
+                    }
+                }
             }
+            if (dirs.isEmpty()) {
+                dirs.add(".{document_name}_images");
+            }
+            return dirs.toArray(new String[0]);
         }
-        if (dirs.isEmpty()) {
-            dirs.add(".{document_name}_images");
-        }
-        return dirs.toArray(new String[dirs.size()]);
     }
 
 
@@ -41,18 +49,23 @@ public class DirCache {
         newPath = removeLastSeparator(newPath);
         if (!dirs.contains(newPath)) {
             dirs.add(newPath);
-            String userHome = System.getProperty("user.home");
-            String filePath = userHome + "/.pasteimages" + "/cache.txt";
-            File dirCacheFile = new File(filePath);
+            File dirCacheFile = getCacheFile();
             try {
-                if (!dirCacheFile.exists()) {
-                    dirCacheFile.getParentFile().mkdirs();
+                Path parentPath = dirCacheFile.toPath().getParent();
+                if (parentPath != null) {
+                    Files.createDirectories(parentPath);
                 }
                 FileUtils.writeLines(dirCacheFile, Arrays.asList(newPath), true);
-            } catch (IOException e) {
-                e.printStackTrace();
+            } catch (IOException ignored) {
+                // Cache persistence failures should not block image pasting.
             }
         }
+    }
+
+    private static File getCacheFile() {
+        String userHome = System.getProperty("user.home");
+        String filePath = userHome + "/.pasteimages" + "/cache.txt";
+        return new File(filePath);
     }
 
 

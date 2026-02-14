@@ -11,12 +11,14 @@ import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.EditorModificationUtil;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.fileEditor.FileEditorManager;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.DialogBuilder;
 import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.vcs.AbstractVcs;
 import com.intellij.openapi.vcs.ProjectLevelVcsManager;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.openapi.util.Computable;
 import org.jetbrains.annotations.NotNull;
 
 import javax.swing.*;
@@ -42,6 +44,11 @@ public class PasteImageFromClipboard extends AnAction {
 
     @Override
     public void actionPerformed(AnActionEvent e) {
+        Project project = e.getProject();
+        if (project == null) {
+            return;
+        }
+
         ImageWithInfo imageFromClipboard = getImageFromClipboard();
 
         // deterimine save path for the image
@@ -68,8 +75,15 @@ public class PasteImageFromClipboard extends AnAction {
 
 
         // from http://stackoverflow.com/questions/17915688/intellij-plugin-get-code-from-current-open-file
-        Document currentDoc = FileEditorManager.getInstance(ed.getProject()).getSelectedTextEditor().getDocument();
+        Editor selectedEditor = FileEditorManager.getInstance(project).getSelectedTextEditor();
+        if (selectedEditor == null) {
+            return;
+        }
+        Document currentDoc = selectedEditor.getDocument();
         VirtualFile currentFile = FileDocumentManager.getInstance().getFile(currentDoc);
+        if (currentFile == null) {
+            return;
+        }
         File curDocument = new File(currentFile.getPath());
 
 
@@ -149,12 +163,15 @@ public class PasteImageFromClipboard extends AnAction {
         assert fileByPath != null;
 
 
-        ApplicationManager.getApplication().invokeLater(() -> {
-            AbstractVcs usedVcs = ProjectLevelVcsManager.getInstance(ed.getProject()).getVcsFor(fileByPath);
+        ApplicationManager.getApplication().executeOnPooledThread(() -> {
+            if (project.isDisposed()) {
+                return;
+            }
+            AbstractVcs usedVcs = ApplicationManager.getApplication().runReadAction(
+                    (Computable<AbstractVcs>) () -> ProjectLevelVcsManager.getInstance(project).getVcsFor(fileByPath)
+            );
             if (usedVcs != null && usedVcs.getCheckinEnvironment() != null) {
-                ApplicationManager.getApplication().executeOnPooledThread(() -> {
-                    usedVcs.getCheckinEnvironment().scheduleUnversionedFilesForAddition(Collections.singletonList(fileByPath));
-                });
+                usedVcs.getCheckinEnvironment().scheduleUnversionedFilesForAddition(Collections.singletonList(fileByPath));
             }
         });
 

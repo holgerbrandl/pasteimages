@@ -29,6 +29,10 @@ It works best as extension to the [official Markdown support](https://plugins.je
 Created images will be added automatically to the VCS (if used). The plugin will remember the last directory pattern on a per file basis.
 
 
+## Credits
+
+This plugin is based on the original work by Holger Brandl.
+
 ## Support
 
 Feel welcome to suggest new features or to report issues.

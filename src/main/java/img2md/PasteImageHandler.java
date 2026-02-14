@@ -59,6 +59,7 @@ public class PasteImageHandler extends EditorActionHandler {
 
     @Override
     public void execute(@NotNull Editor editor, @Nullable DataContext dataContext) {
+        LOG.info("PasteImageHandler.execute called");
         super.execute(editor, dataContext);
     }
     //    @Override
