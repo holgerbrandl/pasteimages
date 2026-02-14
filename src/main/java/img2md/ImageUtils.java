@@ -12,8 +12,6 @@ import java.awt.geom.RoundRectangle2D;
 import java.awt.image.*;
 import java.io.File;
 import java.io.IOException;
-import java.net.MalformedURLException;
-import java.net.URL;
 import java.util.List;
 
 
@@ -149,8 +147,8 @@ public class ImageUtils {
 
     public static BufferedImage loadImageFromURL(String imageURL) {
         try {
-            return toBufferedImage(new ImageIcon(new URL(imageURL)).getImage());
-        } catch (MalformedURLException ignored) {
+            return toBufferedImage(new ImageIcon(java.net.URI.create(imageURL).toURL()).getImage());
+        } catch (Exception ignored) {
         }
 
         return null;

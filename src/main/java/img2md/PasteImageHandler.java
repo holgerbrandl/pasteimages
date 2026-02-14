@@ -26,7 +26,8 @@
  */
 package img2md;
 
-import com.intellij.openapi.actionSystem.*;
+import com.intellij.openapi.actionSystem.DataContext;
+import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.Caret;
 import com.intellij.openapi.editor.Editor;
@@ -34,11 +35,11 @@ import com.intellij.openapi.editor.actionSystem.EditorActionHandler;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.editor.ex.EditorEx;
 import com.intellij.openapi.fileTypes.FileType;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.awt.*;
 import java.util.Locale;
 
 public class PasteImageHandler extends EditorActionHandler {
@@ -58,25 +59,8 @@ public class PasteImageHandler extends EditorActionHandler {
 
     @Override
     public boolean runForAllCarets() {
-        return false; // Paste should only run once, not for each caret
+        return false;
     }
-
-    private AnActionEvent createAnEvent(AnAction action, @NotNull DataContext context) {
-        Presentation presentation = action.getTemplatePresentation().clone();
-        return new AnActionEvent(null, context, ActionPlaces.UNKNOWN, presentation, ActionManager.getInstance(), 0);
-    }
-
-    @Override
-    public void execute(@NotNull Editor editor, @Nullable DataContext dataContext) {
-        LOG.debug("execute called");
-        super.execute(editor, dataContext);
-    }
-    //    @Override
-//    public void execute(Editor editor, DataContext dataContext, Producer<Transferable> producer) {
-//        Caret caret = editor.getCaretModel().getPrimaryCaret();
-//        doExecute(editor, caret, dataContext);
-//    }
-
 
     @Override
     protected void doExecute(@NotNull Editor editor, @Nullable Caret caret, DataContext dataContext) {
@@ -95,17 +79,18 @@ public class PasteImageHandler extends EditorActionHandler {
             ImageWithInfo imageFromClipboard = ImageUtils.getImageFromClipboard();
             if (imageFromClipboard != null && imageFromClipboard.image != null) {
                 LOG.info("Image paste detected in: " + virtualFile.getName());
-                PasteImageFromClipboard action = new PasteImageFromClipboard();
-                DataContext safeContext = dataContext != null ? dataContext : DataContext.EMPTY_CONTEXT;
-                AnActionEvent event = createAnEvent(action, safeContext);
-                action.actionPerformed(event);
-                return;
+                Project project = dataContext != null ? CommonDataKeys.PROJECT.getData(dataContext) : null;
+                if (project != null) {
+                    PasteImageFromClipboard action = new PasteImageFromClipboard();
+                    action.perform(project, editor);
+                    return;
+                }
             }
         }
 
         LOG.debug("doExecute: delegating to originalHandler");
         if (myOriginalHandler != null) {
-            myOriginalHandler.execute(editor, null, dataContext);
+            myOriginalHandler.execute(editor, caret, dataContext);
         }
     }
 
