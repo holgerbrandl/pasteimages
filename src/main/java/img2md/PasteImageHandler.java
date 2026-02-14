@@ -45,20 +45,14 @@ public class PasteImageHandler extends EditorActionHandler {
     private static final Logger LOG = Logger.getInstance("img2md.PasteHandler");
     private final EditorActionHandler myOriginalHandler;
 
-    static {
-        LOG.info("PasteImageHandler class loaded");
-    }
-
     public PasteImageHandler(EditorActionHandler originalAction) {
         myOriginalHandler = originalAction;
-        LOG.info("PasteImageHandler constructor called, originalAction=" + (originalAction != null ? originalAction.getClass().getName() : "null"));
+        LOG.debug("PasteImageHandler created, wrapping: " + (originalAction != null ? originalAction.getClass().getSimpleName() : "null"));
     }
 
     @Override
     protected boolean isEnabledForCaret(@NotNull Editor editor, @NotNull Caret caret, DataContext dataContext) {
-        LOG.info("isEnabledForCaret called");
-        // Always return true to ensure this handler is considered
-        // We'll do the actual check in doExecute
+        LOG.debug("isEnabledForCaret called");
         return true;
     }
 
@@ -74,7 +68,7 @@ public class PasteImageHandler extends EditorActionHandler {
 
     @Override
     public void execute(@NotNull Editor editor, @Nullable DataContext dataContext) {
-        LOG.info("PasteImageHandler.execute called");
+        LOG.debug("execute called");
         super.execute(editor, dataContext);
     }
     //    @Override
@@ -86,8 +80,6 @@ public class PasteImageHandler extends EditorActionHandler {
 
     @Override
     protected void doExecute(@NotNull Editor editor, @Nullable Caret caret, DataContext dataContext) {
-        LOG.info("doExecute called");
-
         VirtualFile virtualFile = null;
         if (editor instanceof EditorEx) {
             virtualFile = ((EditorEx) editor).getVirtualFile();
@@ -96,16 +88,13 @@ public class PasteImageHandler extends EditorActionHandler {
             virtualFile = FileDocumentManager.getInstance().getFile(editor.getDocument());
         }
 
-        LOG.info("doExecute: virtualFile=" + (virtualFile != null ? virtualFile.getName() : "null"));
-
         boolean isMarkdown = isMarkdownFile(virtualFile);
-        LOG.info("doExecute: isMarkdown=" + isMarkdown);
+        LOG.debug("doExecute: file=" + (virtualFile != null ? virtualFile.getName() : "null") + ", isMarkdown=" + isMarkdown);
 
         if (isMarkdown) {
             ImageWithInfo imageFromClipboard = ImageUtils.getImageFromClipboard();
-            LOG.info("doExecute: imageFromClipboard=" + (imageFromClipboard != null ? "present" : "null"));
             if (imageFromClipboard != null && imageFromClipboard.image != null) {
-                LOG.info("doExecute: handling image paste");
+                LOG.info("Image paste detected in: " + virtualFile.getName());
                 PasteImageFromClipboard action = new PasteImageFromClipboard();
                 DataContext safeContext = dataContext != null ? dataContext : DataContext.EMPTY_CONTEXT;
                 AnActionEvent event = createAnEvent(action, safeContext);
@@ -114,7 +103,7 @@ public class PasteImageHandler extends EditorActionHandler {
             }
         }
 
-        LOG.info("doExecute: delegating to originalHandler");
+        LOG.debug("doExecute: delegating to originalHandler");
         if (myOriginalHandler != null) {
             myOriginalHandler.execute(editor, null, dataContext);
         }

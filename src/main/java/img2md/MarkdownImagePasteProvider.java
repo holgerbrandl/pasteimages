@@ -23,10 +23,6 @@ import java.util.Locale;
 public class MarkdownImagePasteProvider implements PasteProvider {
     private static final Logger LOG = Logger.getInstance("img2md.PasteProvider");
 
-    static {
-        LOG.info("MarkdownImagePasteProvider class loaded");
-    }
-
     @Override
     public @NotNull ActionUpdateThread getActionUpdateThread() {
         return ActionUpdateThread.BGT;
@@ -34,7 +30,6 @@ public class MarkdownImagePasteProvider implements PasteProvider {
 
     @Override
     public boolean isPastePossible(@NotNull DataContext dataContext) {
-        LOG.info("isPastePossible called");
         return isPasteEnabled(dataContext);
     }
 
@@ -51,36 +46,29 @@ public class MarkdownImagePasteProvider implements PasteProvider {
         }
 
         ImageWithInfo imageFromClipboard = ImageUtils.getImageFromClipboard();
-        boolean hasImage = imageFromClipboard != null && imageFromClipboard.image != null;
-        LOG.info("isPasteEnabled: isMarkdown=true, hasImage=" + hasImage);
-        return hasImage;
+        return imageFromClipboard != null && imageFromClipboard.image != null;
     }
 
     @Override
     public void performPaste(@NotNull DataContext dataContext) {
-        LOG.info("performPaste called");
-
         Editor editor = CommonDataKeys.EDITOR.getData(dataContext);
         Project project = CommonDataKeys.PROJECT.getData(dataContext);
 
         if (editor == null || project == null) {
-            LOG.info("performPaste: editor or project is null");
             return;
         }
 
         VirtualFile virtualFile = getVirtualFile(editor);
         if (!isMarkdownFile(virtualFile)) {
-            LOG.info("performPaste: not a markdown file");
             return;
         }
 
         ImageWithInfo imageFromClipboard = ImageUtils.getImageFromClipboard();
         if (imageFromClipboard == null || imageFromClipboard.image == null) {
-            LOG.info("performPaste: no image in clipboard");
             return;
         }
 
-        LOG.info("performPaste: invoking PasteImageFromClipboard.perform");
+        LOG.debug("performPaste: handling image paste");
         PasteImageFromClipboard action = new PasteImageFromClipboard();
         action.perform(project, editor);
     }

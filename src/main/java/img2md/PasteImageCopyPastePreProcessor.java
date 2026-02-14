@@ -34,31 +34,22 @@ public class PasteImageCopyPastePreProcessor implements CopyPastePreProcessor {
             String text,
             RawText rawText
     ) {
-        LOG.info("preprocessOnPaste called, file=" + (file != null ? file.getName() : "null"));
-
         if (project == null || file == null || editor == null) {
-            LOG.info("preprocessOnPaste: project/file/editor is null, returning text");
             return text;
         }
 
-        boolean isMarkdown = isMarkdownFile(file.getVirtualFile());
-        LOG.info("preprocessOnPaste: isMarkdown=" + isMarkdown);
-
-        if (!isMarkdown) {
+        if (!isMarkdownFile(file.getVirtualFile())) {
             return text;
         }
 
         ImageWithInfo imageFromClipboard = ImageUtils.getImageFromClipboard();
-        LOG.info("preprocessOnPaste: imageFromClipboard=" + (imageFromClipboard != null ? "present" : "null"));
-
         if (imageFromClipboard == null || imageFromClipboard.image == null) {
             return text;
         }
 
-        LOG.info("preprocessOnPaste: invoking PasteImageFromClipboard.perform");
+        LOG.debug("preprocessOnPaste: handling image paste for " + file.getName());
         PasteImageFromClipboard action = new PasteImageFromClipboard();
         boolean handled = action.perform(project, editor);
-        LOG.info("preprocessOnPaste: handled=" + handled);
         return handled ? "" : text;
     }
 

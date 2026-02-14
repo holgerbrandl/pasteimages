@@ -46,10 +46,8 @@ public class PasteImageFromClipboard extends AnAction {
 
     @Override
     public void actionPerformed(AnActionEvent e) {
-        LOG.info("actionPerformed called");
         Project project = e.getProject();
         if (project == null) {
-            LOG.info("actionPerformed: project is null");
             return;
         }
 
@@ -57,14 +55,11 @@ public class PasteImageFromClipboard extends AnAction {
         if (ed == null) {
             ed = e.getData(PlatformDataKeys.EDITOR);
         }
-        LOG.info("actionPerformed: editor=" + (ed != null ? "present" : "null"));
         perform(project, ed);
     }
 
     public boolean perform(@NotNull Project project, Editor initialEditor) {
-        LOG.info("perform called");
         ImageWithInfo imageFromClipboard = getImageFromClipboard();
-        LOG.info("perform: imageFromClipboard=" + (imageFromClipboard != null ? "present" : "null"));
 
         Editor ed = initialEditor;
         if (ed == null) {
@@ -147,6 +142,7 @@ public class PasteImageFromClipboard extends AnAction {
 
         // todo should we silently override the image if it is already present?
         save(bufferedImage, imageFile, format);
+        LOG.info("Image saved: " + imageFile.getName());
 
 //        PropertiesComponent.getInstance()
 

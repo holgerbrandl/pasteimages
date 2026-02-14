@@ -25,15 +25,11 @@ public class PasteImageStartupActivity implements ProjectActivity {
     @Nullable
     @Override
     public Object execute(@NotNull Project project, @NotNull Continuation<? super Unit> continuation) {
-        LOG.info("PasteImageStartupActivity.execute called for project: " + project.getName());
-
         try {
-            logHandlerChain();
             installHandlerIfNeeded();
         } catch (Exception e) {
             LOG.error("Error in PasteImageStartupActivity", e);
         }
-
         return Unit.INSTANCE;
     }
 
@@ -41,65 +37,48 @@ public class PasteImageStartupActivity implements ProjectActivity {
         ActionManager actionManager = ActionManager.getInstance();
         AnAction pasteAction = actionManager.getAction(IdeActions.ACTION_EDITOR_PASTE);
 
-        if (pasteAction == null) {
-            LOG.info("EditorPaste action is null");
+        if (pasteAction == null || !(pasteAction instanceof EditorAction)) {
             return;
         }
 
-        LOG.info("EditorPaste action class: " + pasteAction.getClass().getName());
+        EditorAction editorAction = (EditorAction) pasteAction;
+        EditorActionHandler handler = editorAction.getHandler();
 
-        if (pasteAction instanceof EditorAction) {
-            EditorAction editorAction = (EditorAction) pasteAction;
-            EditorActionHandler handler = editorAction.getHandler();
-            LOG.info("EditorPaste handler: " + handler.getClass().getName());
+        StringBuilder chain = new StringBuilder("Handler chain: ");
+        EditorActionHandler current = handler;
+        int depth = 0;
+        while (current != null && depth < 10) {
+            chain.append(current.getClass().getSimpleName());
+            if (current instanceof PasteImageHandler) {
+                chain.append("[*]");
+            }
 
-            // Log handler chain
-            StringBuilder chain = new StringBuilder();
-            chain.append("Handler chain: ");
-            EditorActionHandler current = handler;
-            int depth = 0;
-            while (current != null && depth < 10) {
-                chain.append(current.getClass().getName());
-
-                // Check if our handler is in the chain
-                if (current instanceof PasteImageHandler) {
-                    chain.append(" [OUR HANDLER]");
-                }
-
-                // Try to get the wrapped handler using reflection
-                try {
-                    java.lang.reflect.Field field = findField(current.getClass(), "myOriginalHandler");
-                    if (field == null) {
-                        field = findField(current.getClass(), "myDelegate");
-                    }
-                    if (field == null) {
-                        field = findField(current.getClass(), "myHandler");
-                    }
-                    if (field != null) {
-                        field.setAccessible(true);
-                        Object next = field.get(current);
-                        if (next instanceof EditorActionHandler) {
-                            current = (EditorActionHandler) next;
-                            chain.append(" -> ");
-                            depth++;
-                        } else {
-                            break;
-                        }
+            try {
+                java.lang.reflect.Field field = findField(current.getClass(), "myOriginalHandler");
+                if (field == null) field = findField(current.getClass(), "myDelegate");
+                if (field == null) field = findField(current.getClass(), "myHandler");
+                if (field != null) {
+                    field.setAccessible(true);
+                    Object next = field.get(current);
+                    if (next instanceof EditorActionHandler) {
+                        current = (EditorActionHandler) next;
+                        chain.append(" -> ");
+                        depth++;
                     } else {
                         break;
                     }
-                } catch (Exception e) {
-                    LOG.info("Could not inspect handler chain: " + e.getMessage());
+                } else {
                     break;
                 }
+            } catch (Exception e) {
+                break;
             }
-            LOG.info(chain.toString());
         }
+        LOG.debug(chain.toString());
     }
 
     private synchronized void installHandlerIfNeeded() {
         if (handlerInstalled) {
-            LOG.info("Handler already installed, skipping");
             return;
         }
 
@@ -107,33 +86,17 @@ public class PasteImageStartupActivity implements ProjectActivity {
             EditorActionManager editorActionManager = EditorActionManager.getInstance();
             EditorActionHandler currentHandler = editorActionManager.getActionHandler(IdeActions.ACTION_EDITOR_PASTE);
 
-            LOG.info("Current EditorPaste handler from EditorActionManager: " +
-                    (currentHandler != null ? currentHandler.getClass().getName() : "null"));
-
-            // Check if our handler is already installed
-            if (currentHandler instanceof PasteImageHandler) {
-                LOG.info("PasteImageHandler is already the current handler");
+            if (currentHandler instanceof PasteImageHandler || isOurHandlerInChain(currentHandler)) {
                 handlerInstalled = true;
+                LOG.debug("PasteImageHandler already in chain");
                 return;
             }
 
-            // Check if our handler is in the chain
-            boolean foundOurHandler = isOurHandlerInChain(currentHandler);
-            if (foundOurHandler) {
-                LOG.info("PasteImageHandler found in handler chain");
-                handlerInstalled = true;
-                return;
-            }
-
-            // Install our handler by wrapping the current one
-            LOG.info("Installing PasteImageHandler by wrapping current handler");
             PasteImageHandler ourHandler = new PasteImageHandler(currentHandler);
             editorActionManager.setActionHandler(IdeActions.ACTION_EDITOR_PASTE, ourHandler);
             handlerInstalled = true;
-            LOG.info("PasteImageHandler installed successfully");
-
-            // Log new chain
-            logHandlerChain();
+            LOG.info("PasteImageHandler installed");
+            LOG.debug("Wrapped: " + (currentHandler != null ? currentHandler.getClass().getSimpleName() : "null"));
 
         } catch (Exception e) {
             LOG.error("Failed to install PasteImageHandler", e);
